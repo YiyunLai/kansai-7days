@@ -150,7 +150,7 @@ function home() {
     const stops = dayStops(d).filter(i => SPOTS[i.spot].onMap && i.spot !== "hotel");
     const f = stops[0], l = stops[stops.length - 1], n = daySpots(d).length, p = dayProgress(d, meId);
     return `<tr${cd.day === d.d ? ' class="today"' : ""}><td class="dn">${ART.shield(d.d)}</td><td class="dt num">${d.date}<small>週${d.wd}</small></td>
-      <td><a href="#/day/${d.d}"><b>${esc(d.city)}</b></a><small class="dim">${f ? esc(SPOTS[f.spot].short) + (l && l !== f ? `　→　${esc(SPOTS[l.spot].short)}` : "") : "還沒排"}</small></td>
+      <td><a href="#day-${d.d}"><b>${esc(d.city)}</b></a><small class="dim">${f ? esc(SPOTS[f.spot].short) + (l && l !== f ? `　→　${esc(SPOTS[l.spot].short)}` : "") : "還沒排"}</small></td>
       <td class="num c">${n || "—"}</td>${me ? `<td class="pg"><span class="meter sm"><i style="width:${p * 100}%"></i></span></td>` : ""}</tr>`;
   }).join("");
   const pass = f => `<div class="pass"><div class="ph1"><span>STARLUX</span><b class="num">${f.no}</b><span>${f.date}</span></div>
@@ -164,8 +164,8 @@ function home() {
     <div class="it">
       <h1>關西，七天。</h1>
       <p>2/20 早上從桃園飛神戶，在神戶住兩晚，搭新幹線去京都待兩天，再到大阪，2/26 從神戶機場回台灣。</p>
-      <div class="stack"><a class="start" href="${me ? (cd.day ? `#/day/${cd.day}` : "#/trip") : "#/trip"}" data-needme="#/trip">${me ? (cd.day ? `看今天的行程` : `看行程`) : "選角色"} →</a>
-      <a class="btn" href="#/prep">出發準備</a></div>
+      <div class="stack"><a class="start" href="${me ? (cd.day ? `#day-${cd.day}` : "#trip") : "#trip"}" data-needme="#trip">${me ? (cd.day ? `看今天的行程` : `看行程`) : "選角色"} →</a>
+      <a class="btn" href="#prep">出發準備</a></div>
     </div>
   </section>
   <section class="section"><div class="wrap split">
@@ -190,7 +190,7 @@ function home() {
     </div>
     <div>
       <h2 class="h2"><span class="cjk">成員</span></h2>
-      <div class="crew">${MEMBERS.map(m => `<a href="#/member/${m.id}">${ART.avatar(m, 84)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></a>`).join("")}</div>
+      <div class="crew">${MEMBERS.map(m => `<a href="#member-${m.id}">${ART.avatar(m, 84)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></a>`).join("")}</div>
     </div>
   </div></section>`;
 }
@@ -237,7 +237,7 @@ function routeMap(ids, { W = 360, H = 280, numbered = true, cls = "", line = tru
     ${line && seq.length > 1 ? `<polyline points="${path}" fill="none" stroke="var(--asphalt)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
     <polyline points="${path}" fill="none" stroke="#f2f1ed" stroke-width="1.2" stroke-dasharray="4 4"/>` : ""}
     ${uniq.map(id => { const [x, y] = pos[id], done = my[id], [tx, ty, an] = lab[id];
-      return `<a href="#/stop/${stopNo(id)}"><g class="rm-pt"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${done ? "var(--stop)" : "var(--paper)"}" stroke="${done ? "var(--stop)" : "var(--asphalt)"}" stroke-width="2.5"/>
+      return `<a href="#stop-${stopNo(id)}"><g class="rm-pt"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${done ? "var(--stop)" : "var(--paper)"}" stroke="${done ? "var(--stop)" : "var(--asphalt)"}" stroke-width="2.5"/>
         ${numbered ? `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="10" fill="${done ? "#fff" : "var(--ink)"}">${order[id][0]}</text>` : ""}
         <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${an}" font-size="11" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--paper)" stroke-width="3">${esc(SPOTS[id].short)}</text></g></a>`; }).join("")}
   </svg>`;
@@ -270,7 +270,7 @@ function regionMap() {
 function prep() {
   const r = meId ? rec(meId) : null, done = r ? (r.prep || {}) : {};
   const all = PREP.flatMap(g => g.items), n = all.filter(([k]) => done[k]).length;
-  return crumbs([["首頁", "#/"], ["出發準備"]]) + `
+  return crumbs([["首頁", "#"], ["出發準備"]]) + `
   <section class="wrap pagehead"><h1 class="h1"><span class="cjk">出發準備</span></h1>
   <p class="lead">${r ? `${esc(member(meId).name)} 準備好 ${n} / ${all.length} 項。勾選只存在這支手機。` : "選角色之後就能勾選，每個人的清單分開記。"}</p>
   ${r ? `<div class="meter" style="margin-top:12px"><i style="width:${n / all.length * 100}%"></i></div>` : `<p><button class="btn go" data-pick>選角色</button></p>`}</section>
@@ -278,14 +278,14 @@ function prep() {
 }
 
 function trip() {
-  return crumbs([["首頁", "#/"], ["行程"]]) + `
+  return crumbs([["首頁", "#"], ["行程"]]) + `
   <section class="wrap pagehead"><h1 class="h1"><span class="cjk">七日行程</span></h1>
   <p class="lead">點日期看那天的時刻表，點景點可以打卡、寫筆記。</p></section>
   <section class="wrap"><div class="triplist">${DAYS.map(d => {
     const stops = dayStops(d);
     return `<article class="triprow">
-      <a class="daysign" href="#/day/${d.d}"><span class="top">${ART.shield(d.d)}<span class="d">${d.date}<br>週${d.wd}</span></span><b>${esc(d.city)}</b><small>出發 ${d.go}</small></a>
-      <div class="tstops">${stops.length ? stops.map(s => `<a href="#/stop/${s.n}" class="tstop ${meId && rec(meId).stamps[s.spot] ? "done" : ""}">${ph(s.spot)}<span><small>${s.t}</small>${esc(SPOTS[s.spot].short)}</span></a>`).join("")
+      <a class="daysign" href="#day-${d.d}"><span class="top">${ART.shield(d.d)}<span class="d">${d.date}<br>週${d.wd}</span></span><b>${esc(d.city)}</b><small>出發 ${d.go}</small></a>
+      <div class="tstops">${stops.length ? stops.map(s => `<a href="#stop-${s.n}" class="tstop ${meId && rec(meId).stamps[s.spot] ? "done" : ""}">${ph(s.spot)}<span><small>${s.t}</small>${esc(SPOTS[s.spot].short)}</span></a>`).join("")
         : `<p class="dim">這天在 Funliday 上還沒有排景點。</p>`}</div>
     </article>`; }).join("")}</div></section>`;
 }
@@ -298,15 +298,15 @@ function day(n) {
   const focus = (dayStops(d).find(i => SPOTS[i.spot].onMap && i.spot !== "hotel") || {}).spot || (d.d === 6 ? "osaka" : "ukb");
   const prev = DAYS[d.d - 2], next = DAYS[d.d];
   const games = ids.filter(id => SPOTS[id].game);
-  return crumbs([["首頁", "#/"], ["行程", "#/trip"], [`第 ${d.d} 日`]]) + `
+  return crumbs([["首頁", "#"], ["行程", "#trip"], [`第 ${d.d} 日`]]) + `
   <section class="wrap pagehead">
     <div class="bigsign">${ART.shield(d.d)}<div><h1>第 ${d.d} 日　${esc(d.city)}</h1><p>2027.${d.date.replace("/", ".")}（${d.wd}）　出發 ${d.go}　${ids.length} 個打卡點</p></div></div>
-    <div class="dnav">${prev ? `<a class="btn sm" href="#/day/${prev.d}">← 第 ${prev.d} 日</a>` : "<span></span>"}${next ? `<a class="btn sm" href="#/day/${next.d}">第 ${next.d} 日 →</a>` : ""}</div>
+    <div class="dnav">${prev ? `<a class="btn sm" href="#day-${prev.d}">← 第 ${prev.d} 日</a>` : "<span></span>"}${next ? `<a class="btn sm" href="#day-${next.d}">第 ${next.d} 日 →</a>` : ""}</div>
   </section>
   <section class="wrap daygrid">
     <div>${d.items.length ? `<ol class="tl">${d.items.map(it => it.k === "stop"
       ? `<li class="stop ${my[it.spot] ? "done" : ""}"><span class="t">${it.t}</span><span class="road"><i></i></span>
-          <a class="card" href="#/stop/${it.n}">${ph(it.spot)}<span><b>${esc(SPOTS[it.spot].name)}${my[it.spot] ? `<span class="badge">已打卡</span>` : ""}</b><small>#${it.n}・停留 ${esc(it.stay)}</small>${it.note ? `<small class="flt">✈ ${esc(it.note)}</small>` : ""}</span></a></li>`
+          <a class="card" href="#stop-${it.n}">${ph(it.spot)}<span><b>${esc(SPOTS[it.spot].name)}${my[it.spot] ? `<span class="badge">已打卡</span>` : ""}</b><small>#${it.n}・停留 ${esc(it.stay)}</small>${it.note ? `<small class="flt">✈ ${esc(it.note)}</small>` : ""}</span></a></li>`
       : `<li class="move"><span class="t">${it.t}</span><span class="road"></span>${legHTML(d, it)}</li>`).join("")}</ol>`
       : `<div class="panel"><p>第 6 天在 Funliday 上還沒有排行程。前一天上午抵達新大阪，隔天從神戶機場回台灣，可以排大阪市區或環球影城。</p></div>`}</div>
     <aside class="side">
@@ -314,7 +314,7 @@ function day(n) {
         : `<div class="panel"><h3>打卡</h3><p style="margin:0 0 10px">選一個角色，就能在每個景點蓋印、寫筆記。</p><button class="btn go" data-pick>選角色</button></div>`}
       <div class="panel"><h3>這天的路線</h3>${dirIds.length ? routeMap(dirIds) : `<p class="dim" style="margin:0">還沒有景點。</p>`}
         ${dirIds.length > 1 ? `<p style="margin:10px 0 0"><a class="btn blue sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${dirIds.map(id => SPOTS[id].lat + "," + SPOTS[id].lng).join("/")}">整天路線 Google Maps ↗</a></p>` : ""}</div>
-      ${games.length ? `<div class="panel"><h3>這天的小遊戲</h3>${games.map(id => `<a class="btn sm" href="#/game/${SPOTS[id].game}">${esc(GAMES[SPOTS[id].game].name)}</a>`).join(" ")}</div>` : ""}
+      ${games.length ? `<div class="panel"><h3>這天的小遊戲</h3>${games.map(id => `<a class="btn sm" href="#game-${SPOTS[id].game}">${esc(GAMES[SPOTS[id].game].name)}</a>`).join(" ")}</div>` : ""}
     </aside>
   </section>`;
 }
@@ -327,7 +327,7 @@ function stop(n) {
   const visits = STOPS.filter(x => x.spot === id);
   const here = MEMBERS.filter(m => rec(m.id).stamps[id]);
   post.push(() => { const t = $("#note"); if (t) { let tm; t.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { const r = rec(meId); const v = t.value.trim(); if (v) r.notes[id] = t.value; else delete r.notes[id]; saveRec(meId, r); $("#saved").textContent = "已儲存"; }, 400); }); } });
-  return crumbs([["首頁", "#/"], ["行程", "#/trip"], [`第 ${d.d} 日`, `#/day/${d.d}`], [s.short]]) + `
+  return crumbs([["首頁", "#"], ["行程", "#trip"], [`第 ${d.d} 日`, `#day-${d.d}`], [s.short]]) + `
   <article class="wrap spot">
     <div class="spotgrid">
       <div>
@@ -341,7 +341,7 @@ function stop(n) {
         ${st.note ? `<p class="flight">✈ ${esc(st.note)}</p>` : ""}
         <div class="stack" style="margin-top:14px">
           ${s.onMap ? `<a class="btn sm" href="${placeURL(id)}" target="_blank" rel="noopener">在 Google Maps 開啟 ↗</a>` : ""}
-          ${s.game ? `<a class="btn sm go" href="#/game/${s.game}">小遊戲：${esc(GAMES[s.game].name)}</a>` : ""}
+          ${s.game ? `<a class="btn sm go" href="#game-${s.game}">小遊戲：${esc(GAMES[s.game].name)}</a>` : ""}
         </div>
         ${s.onMap ? `<div class="stampzone">
           ${when ? stampSVG(id, "", when) + `<p><b>${esc(member(meId).name)}</b> 已於 ${fmtDT(when)} 打卡。</p>`
@@ -353,13 +353,13 @@ function stop(n) {
           ${KEY_GM ? `<span class="live" data-from="${id}" data-to="${nx.spot}">即時查詢中…</span>` : `<small class="dim">點了會開 Google Maps，顯示現在出發的即時時間、班次和轉乘。</small>`}</div>` : ""}
         ${meId && s.onMap ? `<div style="margin-top:22px"><h3 class="sub3">我的筆記 <span id="saved" class="dim"></span></h3>
           <textarea id="note" class="note" placeholder="吃了什麼、拍了什麼、下次要注意什麼…">${esc(my.notes[id] || "")}</textarea></div>` : ""}
-        ${visits.length > 1 ? `<p class="dim" style="font-size:14px;margin-top:14px">這趟會經過 ${visits.length} 次：${visits.map(x => `<a href="#/stop/${x.n}">第 ${x.day.d} 日 ${x.t}</a>`).join("、")}</p>` : ""}
+        ${visits.length > 1 ? `<p class="dim" style="font-size:14px;margin-top:14px">這趟會經過 ${visits.length} 次：${visits.map(x => `<a href="#stop-${x.n}">第 ${x.day.d} 日 ${x.t}</a>`).join("、")}</p>` : ""}
         ${here.length ? `<div style="margin-top:16px"><h3 class="sub3">這支手機上打過卡的成員</h3><div class="whohere">${here.map(m => `<span>${ART.avatar(m, 24)}${esc(m.name)}</span>`).join("")}</div></div>` : ""}
       </div>
     </div>
     <nav class="stopnav" aria-label="前後站">
-      ${pv ? `<a href="#/stop/${pv.n}"><small>← 前一站 #${pv.n}</small><b>${esc(SPOTS[pv.spot].name)}</b></a>` : "<span></span>"}
-      ${nx ? `<a class="nx" href="#/stop/${nx.n}"><small>下一站 #${nx.n} →</small><b>${esc(SPOTS[nx.spot].name)}</b></a>` : ""}
+      ${pv ? `<a href="#stop-${pv.n}"><small>← 前一站 #${pv.n}</small><b>${esc(SPOTS[pv.spot].name)}</b></a>` : "<span></span>"}
+      ${nx ? `<a class="nx" href="#stop-${nx.n}"><small>下一站 #${nx.n} →</small><b>${esc(SPOTS[nx.spot].name)}</b></a>` : ""}
     </nav>
   </article>`;
 }
@@ -369,7 +369,7 @@ function mapView() {
   if (live) post.push(() => KEY_GM ? initGoogle($("#gmap")) : focusEmbed("ukb"));
   const city = [["神戶", ["ukb", "station", "nankin", "daimaru", "hotel", "azur", "maiko", "bridge", "meriken", "umie", "ekizo", "maya", "niji", "kikusei", "shinkobe"]],
     ["京都", ["kyotost", "fushimi", "kamo", "rail", "nishiki", "gosho"]]];
-  return crumbs([["首頁", "#/"], ["地圖"]]) + `
+  return crumbs([["首頁", "#"], ["地圖"]]) + `
   <section class="wrap pagehead"><h1 class="h1"><span class="cjk">地圖</span></h1>
   <p class="lead">點圓點進景點頁。紅色是你打過卡的地方。</p></section>
   ${live ? `<section class="wrap mapgrid" style="margin-bottom:40px">
@@ -381,8 +381,8 @@ function mapView() {
   <section class="wrap citymaps">
     <div class="cm wide"><h2 class="h3">關西</h2>${regionMap()}</div>
     ${city.map(([n, ids]) => `<div class="cm"><h2 class="h3">${n}</h2>${routeMap(ids, { numbered: false, line: false, W: 420, H: 320 })}
-      <p class="dim small">${ids.map(id => `<a href="#/stop/${stopNo(id)}">${esc(SPOTS[id].short)}</a>`).join("・")}</p></div>`).join("")}
-    <div class="cm"><h2 class="h3">大阪</h2><div class="panel"><p style="margin:0">目前只有 <a href="#/stop/29">新大阪站</a> 一個點。第 6 天（2/25）整天在大阪，還沒排行程。</p></div></div>
+      <p class="dim small">${ids.map(id => `<a href="#stop-${stopNo(id)}">${esc(SPOTS[id].short)}</a>`).join("・")}</p></div>`).join("")}
+    <div class="cm"><h2 class="h3">大阪</h2><div class="panel"><p style="margin:0">目前只有 <a href="#stop-29">新大阪站</a> 一個點。第 6 天（2/25）整天在大阪，還沒排行程。</p></div></div>
   </section>`;
 }
 let gmap = null;
@@ -393,7 +393,7 @@ function focusEmbed(id) {
   const info = $("#mapinfo"); if (!info) return;
   const n = stopNo(id), s = SPOTS[id];
   info.hidden = false;
-  info.innerHTML = `<div class="stack">${ph(id, "")}<div style="flex:1;min-width:10em"><b>${esc(s.name)}</b><br><small class="dim">${esc(s.addr)}</small></div>${n ? `<a class="btn sm" href="#/stop/${n}">看景點 →</a>` : ""}</div>`;
+  info.innerHTML = `<div class="stack">${ph(id, "")}<div style="flex:1;min-width:10em"><b>${esc(s.name)}</b><br><small class="dim">${esc(s.addr)}</small></div>${n ? `<a class="btn sm" href="#stop-${n}">看景點 →</a>` : ""}</div>`;
   const p = $(".ph", info); if (p) { p.style.cssText = "width:56px;height:56px;border-radius:4px"; }
   applyPhotos(info);
 }
@@ -420,10 +420,10 @@ async function initGoogle(el) {
 }
 
 function members() {
-  return crumbs([["首頁", "#/"], ["成員"]]) + `
+  return crumbs([["首頁", "#"], ["成員"]]) + `
   <section class="wrap pagehead"><h1 class="h1"><span class="cjk">六位成員</span></h1>
   <p class="lead">每個人用自己的手機選角色。打卡和筆記存在各自的手機裡，所以這頁的數字只算這台裝置上的紀錄。</p></section>
-  <section class="wrap"><div class="cards6">${MEMBERS.map(m => `<a class="mcard" href="#/member/${m.id}">${m.id === meId ? `<span class="me">你</span>` : ""}
+  <section class="wrap"><div class="cards6">${MEMBERS.map(m => `<a class="mcard" href="#member-${m.id}">${m.id === meId ? `<span class="me">你</span>` : ""}
     ${ART.avatar(m, 96)}<div><b>${esc(m.name)}</b><span class="role" style="color:${m.color}">${esc(m.role)}</span><p>${esc(m.note)}</p>
     <div class="meter"><i style="width:${stampCount(m.id) / MAP_IDS.length * 100}%"></i></div><small class="dim">印章 ${stampCount(m.id)} / ${MAP_IDS.length}</small></div></a>`).join("")}</div></section>`;
 }
@@ -434,7 +434,7 @@ function memberView(id, asMe = false) {
   const notes = Object.entries(r.notes).filter(([, v]) => v && v.trim());
   const score = Object.values(r.best).reduce((a, b) => a + (b || 0), 0);
   const isMe = id === meId;
-  return crumbs(asMe ? [["首頁", "#/"], ["我的紀錄"]] : [["首頁", "#/"], ["成員", "#/members"], [m.name]]) + `
+  return crumbs(asMe ? [["首頁", "#"], ["我的紀錄"]] : [["首頁", "#"], ["成員", "#members"], [m.name]]) + `
   <section class="wrap profile">
     ${ART.avatar(m, 200)}
     <div><p class="eyebrow" style="color:${m.color}">${esc(m.role)}</p><h1 class="h1" style="margin-top:0"><span class="cjk">${esc(m.name)}</span></h1>
@@ -453,35 +453,35 @@ function memberView(id, asMe = false) {
     ${n === MAP_IDS.length ? `<p class="lead" style="margin-top:14px"><b>22 枚全部集滿。</b>關西路網，全線通車。</p>` : ""}
   </section>
   <section class="wrap section tight"><h2 class="h2"><span class="cjk">印章帳</span></h2>
-    <div class="book">${MAP_IDS.map(sid => `<a href="#/stop/${stopNo(sid)}">${stampSVG(sid, r.stamps[sid] ? "" : "off", r.stamps[sid])}<small>${esc(SPOTS[sid].short)}${r.stamps[sid] ? `<br>${fmtDT(r.stamps[sid])}` : ""}</small></a>`).join("")}</div>
+    <div class="book">${MAP_IDS.map(sid => `<a href="#stop-${stopNo(sid)}">${stampSVG(sid, r.stamps[sid] ? "" : "off", r.stamps[sid])}<small>${esc(SPOTS[sid].short)}${r.stamps[sid] ? `<br>${fmtDT(r.stamps[sid])}` : ""}</small></a>`).join("")}</div>
   </section>
   <section class="wrap section tight"><h2 class="h2"><span class="cjk">筆記</span></h2>
-    ${notes.length ? `<div class="notes">${notes.map(([sid, v]) => `<a href="#/stop/${stopNo(sid)}"><b>${esc(SPOTS[sid].name)}</b><p>${esc(v)}</p></a>`).join("")}</div>`
+    ${notes.length ? `<div class="notes">${notes.map(([sid, v]) => `<a href="#stop-${stopNo(sid)}"><b>${esc(SPOTS[sid].name)}</b><p>${esc(v)}</p></a>`).join("")}</div>`
       : `<p class="dim">還沒有筆記。${isMe ? "到景點頁面就能寫。" : ""}</p>`}
   </section>
   <section class="wrap section tight"><h2 class="h2"><span class="cjk">小遊戲紀錄</span></h2>
-    <div class="kpis">${Object.entries(GAMES).map(([k, g]) => `<a class="kpi" href="#/game/${k}" style="text-decoration:none;color:inherit"><b>${r.best[k] || 0}</b><span>${esc(g.name)}</span></a>`).join("")}</div>
+    <div class="kpis">${Object.entries(GAMES).map(([k, g]) => `<a class="kpi" href="#game-${k}" style="text-decoration:none;color:inherit"><b>${r.best[k] || 0}</b><span>${esc(g.name)}</span></a>`).join("")}</div>
   </section>`;
 }
 
 function meView() {
   if (meId) return memberView(meId, true);
-  return crumbs([["首頁", "#/"], ["我的紀錄"]]) + `<section class="wrap pagehead"><h1 class="h1"><span class="cjk">先選你的角色</span></h1>
+  return crumbs([["首頁", "#"], ["我的紀錄"]]) + `<section class="wrap pagehead"><h1 class="h1"><span class="cjk">先選你的角色</span></h1>
     <p class="lead">選好之後，打卡、筆記、遊戲分數都會記在這個角色底下。</p><p><button class="btn go" data-pick>選角色</button></p></section>`;
 }
 
 function gamesView() {
   const r = meId ? rec(meId) : { best: {} };
-  return crumbs([["首頁", "#/"], ["小遊戲"]]) + `
+  return crumbs([["首頁", "#"], ["小遊戲"]]) + `
   <section class="wrap pagehead"><h1 class="h1"><span class="cjk">三個小遊戲</span></h1>
   <p class="lead">分數記在你的角色底下。${meId ? "" : "先選角色，分數才會留下來。"}</p></section>
-  <section class="wrap"><div class="gcards">${Object.entries(GAMES).map(([k, g]) => `<a class="gcard" href="#/game/${k}">${ART.games[k]}<div><b>${esc(g.name)}</b><p>${esc(g.desc)}</p><span class="hs">最高分 ${r.best[k] || 0}</span></div></a>`).join("")}</div></section>`;
+  <section class="wrap"><div class="gcards">${Object.entries(GAMES).map(([k, g]) => `<a class="gcard" href="#game-${k}">${ART.games[k]}<div><b>${esc(g.name)}</b><p>${esc(g.desc)}</p><span class="hs">最高分 ${r.best[k] || 0}</span></div></a>`).join("")}</div></section>`;
 }
 
 function gameView(k) {
   const g = GAMES[k]; if (!g) return gamesView();
   post.push(() => { if (k === "A") starGame($("#gcv")); else if (k === "B") toriiGame($("#gcv")); else memoryGame(); });
-  return crumbs([["首頁", "#/"], ["小遊戲", "#/games"], [g.name]]) + `
+  return crumbs([["首頁", "#"], ["小遊戲", "#games"], [g.name]]) + `
   <section class="wrap pagehead" style="padding-bottom:10px"><h1 class="h1" style="font-size:clamp(30px,5vw,48px)"><span class="cjk">${esc(g.name)}</span></h1><p class="lead">${esc(g.desc)}</p></section>
   <section class="wrap"><div class="gstage">
     <div class="ghud"><span id="gS">得分 0</span><span id="gT"></span></div>
@@ -496,7 +496,7 @@ const TITLES = { "": "", prep: "出發準備", trip: "行程", day: "第 {a} 日
 let first = true;
 function render() {
   stopGame(); gmap = null; post = [];
-  const h = location.hash.replace(/^#\/?/, ""), [p, a] = h.split("/");
+  const h = location.hash.replace(/^#\/?/, ""), [p, a] = h.split(/[\/-]/);
   const view = ROUTES[p] || home;
   app.innerHTML = view(a);
   const st = p === "stop" ? STOPS[(+a || 1) - 1] : null;
@@ -595,7 +595,7 @@ function endGame(k, score) {
     else line = `得分 ${score}　${member(meId).name} 的最高分 ${prev}`;
   } else line += `　選角色後分數才會保存`;
   if (r) r.innerHTML = `<p class="meta" style="margin-bottom:10px">${esc(line)}</p><div class="stack" style="justify-content:center">
-    <a class="btn go" href="#/game/${k}" data-replay>再玩一次</a>${meId ? "" : `<button class="btn" data-pick>選角色</button>`}<a class="btn" href="#/stop/${stopNo(GAMES[k].spot)}">回到景點</a></div>`;
+    <a class="btn go" href="#game-${k}" data-replay>再玩一次</a>${meId ? "" : `<button class="btn" data-pick>選角色</button>`}<a class="btn" href="#stop-${stopNo(GAMES[k].spot)}">回到景點</a></div>`;
 }
 app.addEventListener("click", e => { if (e.target.closest("[data-replay]")) { e.preventDefault(); render(); } });
 

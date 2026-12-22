@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>關西七日帖</title>
+<meta name="claude:search" content="六人關西七日旅行的行程網站：神戶、京都、大阪的每日時刻表、路線圖、航班與出發準備清單。每位成員選一個交通工具角色，在景點打卡蓋印、寫筆記、玩小遊戲。交通工程風格的插畫、道路標誌藍與號誌配色。">
 <meta name="description" content="2027.2.20–2.26 神戶・京都・大阪，六人七日的行程、打卡與紀錄。">
 <meta name="theme-color" content="#2a2c2f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,28 +14,27 @@
 <script src="config.js"></script>
 </head>
 <body>
-<a class="skip" href="#app">跳到內容</a>
 <header class="site">
   <div class="bar">
     <nav class="nl" aria-label="主要">
-      <a href="#/trip" data-nav="trip">行程</a>
-      <a href="#/map" data-nav="map">地圖</a>
-      <a href="#/members" data-nav="members">成員</a>
+      <a href="#trip" data-nav="trip">行程</a>
+      <a href="#map" data-nav="map">地圖</a>
+      <a href="#members" data-nav="members">成員</a>
     </nav>
-    <a class="mark" href="#/" aria-label="關西七日帖 首頁">
+    <a class="mark" href="#" aria-label="關西七日帖 首頁">
       <svg viewBox="0 0 40 44" aria-hidden="true"><path d="M4 4h32v22c0 8-7 13-16 16C11 39 4 34 4 26Z" fill="#1f5aa6" stroke="#fff" stroke-width="2.4"/><text x="20" y="29" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="22" fill="#fff">7</text></svg>
       <span><b>關西七日帖</b><small>KANSAI ROUTE 7</small></span>
     </a>
     <nav class="nr" aria-label="個人">
-      <a href="#/prep" data-nav="prep">出發準備</a>
-      <a href="#/games" data-nav="games">小遊戲</a>
-      <a href="#/me" data-nav="me">我的紀錄</a>
+      <a href="#prep" data-nav="prep">出發準備</a>
+      <a href="#games" data-nav="games">小遊戲</a>
+      <a href="#me" data-nav="me">我的紀錄</a>
       <button class="who" id="who" type="button" aria-label="選擇角色"></button>
       <button class="menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer">選單</button>
     </nav>
   </div>
   <nav class="drawer" id="drawer" hidden aria-label="選單">
-    <a href="#/">首頁</a><a href="#/trip">行程</a><a href="#/map">地圖</a><a href="#/members">成員</a><a href="#/prep">出發準備</a><a href="#/games">小遊戲</a><a href="#/me">我的紀錄</a>
+    <a href="#">首頁</a><a href="#trip">行程</a><a href="#map">地圖</a><a href="#members">成員</a><a href="#prep">出發準備</a><a href="#games">小遊戲</a><a href="#me">我的紀錄</a>
   </nav>
 </header>
 
