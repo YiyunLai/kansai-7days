@@ -17,7 +17,7 @@ const LS = {
 let meId = LS.get("k7.me", null);
 if (!MEMBERS.some(m => m.id === meId)) meId = null;
 const member = id => MEMBERS.find(m => m.id === id);
-const rec = id => { const r = LS.get("k7.rec." + id, {}) || {}; return { stamps: r.stamps || {}, best: r.best || {}, notes: r.notes || {} }; };
+const rec = id => { const r = LS.get("k7.rec." + id, {}) || {}; return { stamps: r.stamps || {}, best: r.best || {}, notes: r.notes || {}, prep: r.prep || {} }; };
 const saveRec = (id, r) => LS.set("k7.rec." + id, r);
 const stampCount = id => MAP_IDS.filter(s => rec(id).stamps[s]).length;
 
@@ -72,6 +72,7 @@ function applyPhotos(root = document) {
 /* ================= Google Maps links & live times ================= */
 const MODES = [["transit", "大眾運輸"], ["driving", "開車"], ["walking", "步行"]];
 const routeURL = (a, b, mode) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(SPOTS[a].q)}&destination=${encodeURIComponent(SPOTS[b].q)}&travelmode=${mode}`;
+const EMBED_OK = /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const placeURL = id => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(SPOTS[id].q)}`;
 const embedURL = (id, z = 15) => { const s = SPOTS[id]; return `https://maps.google.com/maps?q=${encodeURIComponent(s.q)}&ll=${s.lat},${s.lng}&z=${z}&hl=zh-TW&output=embed`; };
 function legHTML(day, mv) {
@@ -134,50 +135,152 @@ async function fillLive(root) {
 /* ================= views ================= */
 let post = [];
 
+function countdown() {
+  const now = new Date(), tp = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60e3);
+  const today = Date.UTC(tp.getFullYear(), tp.getMonth(), tp.getDate()), start = Date.UTC(2027, 1, 20), end = Date.UTC(2027, 1, 26);
+  const n = Math.round((start - today) / 864e5);
+  if (n > 0) return { big: n, unit: "", txt: "天後出發" };
+  if (today <= end) { const d = Math.round((today - start) / 864e5) + 1; return { big: d, unit: "", txt: `旅行第 ${d} 天`, day: d }; }
+  return { big: "", unit: "", txt: "已經回來了" };
+}
+
 function home() {
-  const me = member(meId);
-  const daysHTML = DAYS.map(d => {
-    const n = daySpots(d).length, p = dayProgress(d, meId);
-    return `<a class="daysign" href="#/day/${d.d}">
-      <span class="top">${ART.shield(d.d)}<span class="d">${d.date}<br>週${d.wd}</span></span>
-      <b>${esc(d.city)}</b><small>${n ? `${n} 個打卡點` : "待安排"}</small>
-      ${me ? `<span class="prog" aria-label="完成 ${Math.round(p * 100)}%"><i style="width:${p * 100}%"></i></span>` : ""}</a>`;
+  const me = member(meId), cd = countdown();
+  const board = DAYS.map(d => {
+    const stops = dayStops(d).filter(i => SPOTS[i.spot].onMap && i.spot !== "hotel");
+    const f = stops[0], l = stops[stops.length - 1], n = daySpots(d).length, p = dayProgress(d, meId);
+    return `<tr${cd.day === d.d ? ' class="today"' : ""}><td class="dn">${ART.shield(d.d)}</td><td class="dt num">${d.date}<small>週${d.wd}</small></td>
+      <td><a href="#/day/${d.d}"><b>${esc(d.city)}</b></a><small class="dim">${f ? esc(SPOTS[f.spot].short) + (l && l !== f ? `　→　${esc(SPOTS[l.spot].short)}` : "") : "還沒排"}</small></td>
+      <td class="num c">${n || "—"}</td>${me ? `<td class="pg"><span class="meter sm"><i style="width:${p * 100}%"></i></span></td>` : ""}</tr>`;
   }).join("");
+  const pass = f => `<div class="pass"><div class="ph1"><span>STARLUX</span><b class="num">${f.no}</b><span>${f.date}</span></div>
+    <div class="ph2"><div><b class="num">${f.from[0]}</b><small>${f.from[1]}</small><span class="num">${f.dep}</span></div>
+    <div class="fly"><svg viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6h50" stroke="currentColor" stroke-dasharray="3 3"/><path d="M50 2l8 4-8 4z" fill="currentColor"/></svg><small>${f.dur}</small></div>
+    <div><b class="num">${f.to[0]}</b><small>${f.to[1]}</small><span class="num">${f.arr}</span></div></div></div>`;
   return `
   <section class="hero wrap"><div class="frame">${ART.hero()}</div></section>
-  <section class="wrap statement">
-    <p>2027 年 2 月，<b>六個人</b>、<b>七天</b>、<span class="nw">三座城市</span>。<br>用交通工程的眼光，把關西走一遍。</p>
-    <a class="start" href="${me ? "#/me" : "#/trip"}" data-needme="#/trip">${me ? `繼續 ${esc(me.name)} 的旅程` : "選角色出發"} →</a>
-    <p class="sub">KOBE · KYOTO · OSAKA　2027.02.20 — 02.26</p>
+  <section class="wrap intro">
+    <div class="cd">${cd.big !== "" ? `<b class="num">${cd.big}</b>${cd.unit}` : ""}<span>${cd.txt}</span></div>
+    <div class="it">
+      <h1>關西，七天。</h1>
+      <p>2/20 早上從桃園飛神戶，在神戶住兩晚，搭新幹線去京都待兩天，再到大阪，2/26 從神戶機場回台灣。</p>
+      <div class="stack"><a class="start" href="${me ? (cd.day ? `#/day/${cd.day}` : "#/trip") : "#/trip"}" data-needme="#/trip">${me ? (cd.day ? `看今天的行程` : `看行程`) : "選角色"} →</a>
+      <a class="btn" href="#/prep">出發準備</a></div>
+    </div>
   </section>
-  <section class="section"><div class="wrap">
-    <p class="eyebrow">Route overview</p>
-    <h2 class="h2"><span class="cjk">七日路線</span></h2>
-    <p class="lead">從神戶海上機場進、神戶機場出。中間搭新幹線往返京都，最後一天留給大阪。</p>
-    <div class="days7">${daysHTML}</div>
-  </div></section>
-  <section class="asphalt section"><div class="wrap">
-    <p class="eyebrow">By the numbers</p>
-    <h2 class="h2"><span class="cjk">這趟的運量</span></h2>
-    <div class="stats">
-      <div class="stat"><b>31</b><span>停留點</span></div>
-      <div class="stat"><b>3,602</b><span>公里總移動距離</span></div>
-      <div class="stat"><b>22</b><span>枚印章可以集</span></div>
-      <div class="stat"><b>JX</b><span>星宇 1834 去・1835 回</span></div>
+  <section class="section"><div class="wrap split">
+    <div>
+      <h2 class="h2"><span class="cjk">每天去哪</span></h2>
+      <table class="board"><thead><tr><th></th><th>日期</th><th>地區・第一站 → 最後一站</th><th class="c">打卡點</th>${me ? "<th>我的進度</th>" : ""}</tr></thead><tbody>${board}</tbody></table>
+    </div>
+    <div>
+      <h2 class="h2"><span class="cjk">路線</span></h2>
+      ${regionMap()}
+      <p class="dim small">示意圖，位置照實際經緯度畫。</p>
     </div>
   </div></section>
-  <section class="section"><div class="wrap">
-    <p class="eyebrow">Crew</p>
-    <h2 class="h2"><span class="cjk">六位成員</span></h2>
-    <p class="lead">每個人選一個交通工具當角色，打卡、筆記、遊戲分數都記在自己的角色底下。</p>
-    <div class="crew">${MEMBERS.map(m => `<a href="#/member/${m.id}">${ART.avatar(m, 110)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></a>`).join("")}</div>
+  <section class="asphalt section"><div class="wrap">
+    <h2 class="h2"><span class="cjk">航班</span></h2>
+    <div class="passes">${FLIGHTS.map(pass).join("")}</div>
+  </div></section>
+  <section class="section"><div class="wrap split">
+    <div>
+      <h2 class="h2"><span class="cjk">還沒決定的事</span></h2>
+      <ul class="open">${OPEN_ITEMS.map(o => `<li><a href="${o.go}">${esc(o.t)}</a></li>`).join("")}</ul>
+    </div>
+    <div>
+      <h2 class="h2"><span class="cjk">成員</span></h2>
+      <div class="crew">${MEMBERS.map(m => `<a href="#/member/${m.id}">${ART.avatar(m, 84)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></a>`).join("")}</div>
+    </div>
   </div></section>`;
+}
+
+/* ================= route maps drawn from real coordinates ================= */
+function proj(pts, W, H, pad) {
+  const lat = pts.map(p => p[0]), lng = pts.map(p => p[1]);
+  let a = Math.min(...lat), b = Math.max(...lat), c = Math.min(...lng), d = Math.max(...lng);
+  if (b - a < .004) { a -= .004; b += .004; } if (d - c < .005) { c -= .005; d += .005; }
+  const k = Math.cos((a + b) / 2 * Math.PI / 180), sx = (W - 2 * pad) / ((d - c) * k), sy = (H - 2 * pad) / (b - a), sc = Math.min(sx, sy);
+  const ox = (W - (d - c) * k * sc) / 2, oy = (H - (b - a) * sc) / 2;
+  return ([la, ln]) => [ox + (ln - c) * k * sc, oy + (b - la) * sc];
+}
+function routeMap(ids, { W = 360, H = 280, numbered = true, cls = "", line = true } = {}) {
+  const seq = ids.filter((v, i, a) => v !== a[i - 1]);
+  const uniq = [...new Set(seq)];
+  if (!uniq.length) return "";
+  const P = proj(uniq.map(id => [SPOTS[id].lat, SPOTS[id].lng]), W, H, 40);
+  const pos = {}; uniq.forEach(id => { pos[id] = P([SPOTS[id].lat, SPOTS[id].lng]); });
+  // nudge points that sit on top of each other (schematic, keeps the overall shape)
+  for (let it = 0; it < 60; it++) for (let i = 0; i < uniq.length; i++) for (let j = i + 1; j < uniq.length; j++) {
+    const A = pos[uniq[i]], B = pos[uniq[j]]; let dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy);
+    if (d < 24) { if (d < .01) { dx = 1; dy = .5; d = 1.1; } const m = (24 - d) / 2 / d; A[0] -= dx * m; A[1] -= dy * m; B[0] += dx * m; B[1] += dy * m; }
+  }
+  uniq.forEach(id => { pos[id][0] = Math.max(14, Math.min(W - 14, pos[id][0])); pos[id][1] = Math.max(14, Math.min(H - 14, pos[id][1])); });
+  // labels: try right, left, above, below; skip boxes already taken
+  const boxes = uniq.map(id => [pos[id][0] - 10, pos[id][1] - 10, 20, 20]);
+  const hit = (b) => boxes.some(o => b[0] < o[0] + o[2] && b[0] + b[2] > o[0] && b[1] < o[1] + o[3] && b[1] + b[3] > o[1]);
+  const lab = {};
+  uniq.forEach(id => {
+    const [x, y] = pos[id], w = [...SPOTS[id].short].length * 11 + 4, h = 14;
+    const opts = [[x + 13, y - 7, "start"], [x - 13 - w, y - 7, "end"], [x - w / 2, y - 25, "middle"], [x - w / 2, y + 12, "middle"], [x + 13, y - 20, "start"], [x - 13 - w, y + 6, "end"]];
+    let pick = opts.find(([bx, by]) => bx >= 2 && bx + w <= W - 2 && by >= 2 && by + h <= H - 2 && !hit([bx, by, w, h])) || opts[x < W * .6 ? 0 : 1];
+    boxes.push([pick[0], pick[1], w, h]);
+    const tx = pick[2] === "start" ? pick[0] + 2 : pick[2] === "end" ? pick[0] + w - 2 : pick[0] + w / 2;
+    lab[id] = [tx, pick[1] + 11, pick[2]];
+  });
+  const my = meId ? rec(meId).stamps : {};
+  const path = seq.map(id => pos[id].map(v => v.toFixed(1)).join(",")).join(" ");
+  const order = {}; seq.forEach((id, i) => { (order[id] = order[id] || []).push(i + 1); });
+  return `<svg class="rmap ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="路線圖：${uniq.map(id => SPOTS[id].short).join("、")}">
+    <rect width="${W}" height="${H}" fill="var(--paper)"/>
+    <g stroke="var(--concrete-2)" stroke-width=".8">${Array.from({ length: 7 }, (_, i) => `<path d="M${(i + 1) * W / 8} 0V${H}M0 ${(i + 1) * H / 8}H${W}"/>`).join("")}</g>
+    ${line && seq.length > 1 ? `<polyline points="${path}" fill="none" stroke="var(--asphalt)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${path}" fill="none" stroke="#f2f1ed" stroke-width="1.2" stroke-dasharray="4 4"/>` : ""}
+    ${uniq.map(id => { const [x, y] = pos[id], done = my[id], [tx, ty, an] = lab[id];
+      return `<a href="#/stop/${stopNo(id)}"><g class="rm-pt"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${done ? "var(--stop)" : "var(--paper)"}" stroke="${done ? "var(--stop)" : "var(--asphalt)"}" stroke-width="2.5"/>
+        ${numbered ? `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="10" fill="${done ? "#fff" : "var(--ink)"}">${order[id][0]}</text>` : ""}
+        <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${an}" font-size="11" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--paper)" stroke-width="3">${esc(SPOTS[id].short)}</text></g></a>`; }).join("")}
+  </svg>`;
+}
+function regionMap() {
+  const W = 420, H = 360;
+  const P = proj([[34.40, 134.95], [35.08, 135.85]], W, H, 6);
+  const pt = (la, ln) => P([la, ln]).map(v => v.toFixed(1)).join(",");
+  const sea = [[34.62, 135.0], [34.63, 135.05], [34.645, 135.10], [34.66, 135.15], [34.675, 135.19], [34.695, 135.25], [34.71, 135.30], [34.705, 135.36], [34.69, 135.42], [34.665, 135.44], [34.62, 135.45], [34.55, 135.43], [34.47, 135.36], [34.38, 135.30], [34.38, 134.90], [34.50, 134.95], [34.58, 134.98], [34.61, 135.0]];
+  const awaji = [[34.61, 134.99], [34.58, 134.97], [34.50, 134.94], [34.38, 134.89], [34.38, 134.70], [34.61, 134.70]];
+  const rail = [[34.7066, 135.1951], [34.7334, 135.5001], [34.86, 135.62], [34.9858, 135.7588]];
+  const city = (la, ln, name, sub, dx = 10, anchor = "start") => { const [x, y] = P([la, ln]); return `<circle cx="${x}" cy="${y}" r="6" fill="var(--paper)" stroke="var(--asphalt)" stroke-width="3"/>
+    <text x="${x + dx}" y="${y - 4}" text-anchor="${anchor}" font-family="Noto Sans TC,sans-serif" font-weight="900" font-size="17" fill="var(--ink)">${name}</text>
+    <text x="${x + dx}" y="${y + 12}" text-anchor="${anchor}" font-family="Barlow Condensed,sans-serif" font-weight="600" font-size="11" letter-spacing="1" fill="var(--ink-2)">${sub}</text>`; };
+  const [ax, ay] = P([34.632, 135.224]), [bx, by] = P([34.616, 135.022]);
+  return `<svg class="rmap region" viewBox="0 0 ${W} ${H}" role="img" aria-label="關西路線示意圖：神戶、大阪、京都與新幹線">
+    <rect width="${W}" height="${H}" fill="#e6e4de"/>
+    <polygon points="${sea.map(p => pt(...p)).join(" ")}" fill="#b9cfe0"/>
+    <polygon points="${awaji.map(p => pt(...p)).join(" ")}" fill="#d9d6cd"/>
+    <text x="${P([34.5, 135.2])[0]}" y="${P([34.5, 135.2])[1]}" text-anchor="middle" font-size="12" fill="#5d7a92" letter-spacing="4">大阪灣</text>
+    <polyline points="${rail.map(p => pt(...p)).join(" ")}" fill="none" stroke="var(--asphalt)" stroke-width="5" stroke-linejoin="round"/>
+    <polyline points="${rail.map(p => pt(...p)).join(" ")}" fill="none" stroke="#f2f1ed" stroke-width="1.4" stroke-dasharray="6 6"/>
+    <text x="${P([34.88, 135.60])[0] - 8}" y="${P([34.88, 135.60])[1]}" text-anchor="end" font-size="11" fill="var(--ink-2)">新幹線</text>
+    <rect x="${ax - 7}" y="${ay - 4}" width="14" height="8" fill="var(--asphalt)"/><text x="${ax}" y="${ay + 18}" text-anchor="middle" font-size="11" fill="var(--ink-2)">神戶機場 ✈</text>
+    <path d="M${bx - 10} ${by + 8} L${bx + 8} ${by - 6}" stroke="var(--asphalt)" stroke-width="2.5"/><text x="${bx}" y="${by + 24}" text-anchor="middle" font-size="11" fill="var(--ink-2)">明石海峽大橋</text>
+    ${city(34.69, 135.19, "神戶", "2/20–2/22", -12, "end")}${city(34.70, 135.50, "大阪", "2/24–2/26")}${city(35.0, 135.765, "京都", "2/22–2/24", -12, "end")}
+  </svg>`;
+}
+
+function prep() {
+  const r = meId ? rec(meId) : null, done = r ? (r.prep || {}) : {};
+  const all = PREP.flatMap(g => g.items), n = all.filter(([k]) => done[k]).length;
+  return crumbs([["首頁", "#/"], ["出發準備"]]) + `
+  <section class="wrap pagehead"><h1 class="h1"><span class="cjk">出發準備</span></h1>
+  <p class="lead">${r ? `${esc(member(meId).name)} 準備好 ${n} / ${all.length} 項。勾選只存在這支手機。` : "選角色之後就能勾選，每個人的清單分開記。"}</p>
+  ${r ? `<div class="meter" style="margin-top:12px"><i style="width:${n / all.length * 100}%"></i></div>` : `<p><button class="btn go" data-pick>選角色</button></p>`}</section>
+  <section class="wrap prep">${PREP.map(g => `<fieldset><legend>${esc(g.g)}</legend>${g.items.map(([k, t]) => `<label><input type="checkbox" id="pp-${k}" data-prep="${k}" ${done[k] ? "checked" : ""} ${r ? "" : "disabled"}><span>${esc(t)}</span></label>`).join("")}</fieldset>`).join("")}</section>`;
 }
 
 function trip() {
   return crumbs([["首頁", "#/"], ["行程"]]) + `
-  <section class="wrap pagehead"><p class="eyebrow">Itinerary</p><h1 class="h1"><span class="cjk">七日行程</span></h1>
-  <p class="lead">點任何一天看當天時刻表；點景點看介紹、打卡、寫筆記。</p></section>
+  <section class="wrap pagehead"><h1 class="h1"><span class="cjk">七日行程</span></h1>
+  <p class="lead">點日期看那天的時刻表，點景點可以打卡、寫筆記。</p></section>
   <section class="wrap"><div class="triplist">${DAYS.map(d => {
     const stops = dayStops(d);
     return `<article class="triprow">
@@ -209,7 +312,7 @@ function day(n) {
     <aside class="side">
       ${meId ? `<div class="panel"><h3>我的進度</h3><p class="big">${got}<span class="dim" style="font-size:20px"> / ${ids.length}</span></p><div class="meter"><i style="width:${ids.length ? got / ids.length * 100 : 0}%"></i></div></div>`
         : `<div class="panel"><h3>打卡</h3><p style="margin:0 0 10px">選一個角色，就能在每個景點蓋印、寫筆記。</p><button class="btn go" data-pick>選角色</button></div>`}
-      <div class="panel"><h3>地圖</h3><iframe class="gframe" title="Google 地圖" loading="lazy" src="${embedURL(focus, 13)}"></iframe>
+      <div class="panel"><h3>這天的路線</h3>${dirIds.length ? routeMap(dirIds) : `<p class="dim" style="margin:0">還沒有景點。</p>`}
         ${dirIds.length > 1 ? `<p style="margin:10px 0 0"><a class="btn blue sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${dirIds.map(id => SPOTS[id].lat + "," + SPOTS[id].lng).join("/")}">整天路線 Google Maps ↗</a></p>` : ""}</div>
       ${games.length ? `<div class="panel"><h3>這天的小遊戲</h3>${games.map(id => `<a class="btn sm" href="#/game/${SPOTS[id].game}">${esc(GAMES[SPOTS[id].game].name)}</a>`).join(" ")}</div>` : ""}
     </aside>
@@ -229,7 +332,7 @@ function stop(n) {
     <div class="spotgrid">
       <div>
         <figure class="photo" style="margin:0">${ph(id)}<figcaption data-credit="${id}" hidden></figcaption></figure>
-        ${s.onMap ? `<iframe class="gframe" style="margin-top:14px;aspect-ratio:16/9" title="${esc(s.name)} 的 Google 地圖" loading="lazy" src="${embedURL(id)}"></iframe>` : ""}
+        ${s.onMap && EMBED_OK ? `<iframe class="gframe" style="margin-top:14px;aspect-ratio:16/9" title="${esc(s.name)} 的 Google 地圖" loading="lazy" src="${embedURL(id)}"></iframe>` : ""}
       </div>
       <div>
         <p class="meta"><span class="n">#${st.n}</span>　第 ${d.d} 日　2027.${d.date.replace("/", ".")}（${d.wd}）${st.t}　停留 ${esc(st.stay)}</p>
@@ -244,14 +347,14 @@ function stop(n) {
           ${when ? stampSVG(id, "", when) + `<p><b>${esc(member(meId).name)}</b> 已於 ${fmtDT(when)} 打卡。</p>`
             : stampSVG(id, "off") + `<p>${meId ? "到了這裡就按下去，印章會記在你的角色底下。" : "先選一個角色，才能把印章記在自己名下。"}</p><button class="btn go" data-stamp="${id}">${meId ? "到站打卡・蓋印" : "選角色並打卡"}</button>`}
         </div>` : ""}
-        <div class="tip">${ART.warn}<div><b>交通豆知識</b><p>${esc(s.tip)}</p></div></div>
-        ${legOK ? `<div class="nextleg"><p class="eyebrow" style="margin:18px 0 0">Next · 往下一站</p><b>${esc(SPOTS[nx.spot].name)}</b>
+        ${CAUTIONS[id] && !(id === "ukb" && st.n < 30) ? `<div class="caution"><b>出發前注意</b><p>${esc(CAUTIONS[id])}</p></div>` : ""}<div class="tip">${ART.warn}<div><b>小知識</b><p>${esc(s.tip)}</p></div></div>
+        ${legOK ? `<div class="nextleg"><h3 class="sub3">往下一站</h3><b>${esc(SPOTS[nx.spot].name)}</b>
           <div class="modes">${MODES.map(([m, l], k) => `<a class="${(st.n <= 8 ? m === "driving" : k === 0) ? "pri" : ""}" href="${routeURL(id, nx.spot, m)}" target="_blank" rel="noopener">${l}</a>`).join("")}</div>
           ${KEY_GM ? `<span class="live" data-from="${id}" data-to="${nx.spot}">即時查詢中…</span>` : `<small class="dim">點了會開 Google Maps，顯示現在出發的即時時間、班次和轉乘。</small>`}</div>` : ""}
-        ${meId && s.onMap ? `<div style="margin-top:22px"><p class="eyebrow" style="margin-bottom:6px">My note · 我的筆記 <span id="saved" class="dim" style="letter-spacing:0;text-transform:none"></span></p>
+        ${meId && s.onMap ? `<div style="margin-top:22px"><h3 class="sub3">我的筆記 <span id="saved" class="dim"></span></h3>
           <textarea id="note" class="note" placeholder="吃了什麼、拍了什麼、下次要注意什麼…">${esc(my.notes[id] || "")}</textarea></div>` : ""}
         ${visits.length > 1 ? `<p class="dim" style="font-size:14px;margin-top:14px">這趟會經過 ${visits.length} 次：${visits.map(x => `<a href="#/stop/${x.n}">第 ${x.day.d} 日 ${x.t}</a>`).join("、")}</p>` : ""}
-        ${here.length ? `<div style="margin-top:16px"><p class="eyebrow" style="margin-bottom:6px">Checked in · 這台裝置上打過卡的成員</p><div class="whohere">${here.map(m => `<span>${ART.avatar(m, 24)}${esc(m.name)}</span>`).join("")}</div></div>` : ""}
+        ${here.length ? `<div style="margin-top:16px"><h3 class="sub3">這支手機上打過卡的成員</h3><div class="whohere">${here.map(m => `<span>${ART.avatar(m, 24)}${esc(m.name)}</span>`).join("")}</div></div>` : ""}
       </div>
     </div>
     <nav class="stopnav" aria-label="前後站">
@@ -262,15 +365,24 @@ function stop(n) {
 }
 
 function mapView() {
-  post.push(() => KEY_GM ? initGoogle($("#gmap")) : focusEmbed("ukb"));
+  const live = KEY_GM || EMBED_OK;
+  if (live) post.push(() => KEY_GM ? initGoogle($("#gmap")) : focusEmbed("ukb"));
+  const city = [["神戶", ["ukb", "station", "nankin", "daimaru", "hotel", "azur", "maiko", "bridge", "meriken", "umie", "ekizo", "maya", "niji", "kikusei", "shinkobe"]],
+    ["京都", ["kyotost", "fushimi", "kamo", "rail", "nishiki", "gosho"]]];
   return crumbs([["首頁", "#/"], ["地圖"]]) + `
-  <section class="wrap pagehead"><p class="eyebrow">Map</p><h1 class="h1"><span class="cjk">全部景點</span></h1>
-  <p class="lead">${KEY_GM ? "點地圖上的照片圖釘，或右邊的景點。" : "點右邊的景點，地圖會跳過去。"}有紅框的是你打過卡的地方。</p></section>
-  <section class="wrap mapgrid">
+  <section class="wrap pagehead"><h1 class="h1"><span class="cjk">地圖</span></h1>
+  <p class="lead">點圓點進景點頁。紅色是你打過卡的地方。</p></section>
+  ${live ? `<section class="wrap mapgrid" style="margin-bottom:40px">
     <div><div class="gmap" id="gmap">${KEY_GM ? "" : `<iframe title="Google 地圖" loading="lazy"></iframe>`}</div>
       <div class="panel" id="mapinfo" style="margin-top:12px" hidden></div></div>
     <div class="mlist">${DAYS.map(d => { const ids = daySpots(d); if (!ids.length) return ""; return `<div><h3>${ART.shield(d.d)} 第 ${d.d} 日　${esc(d.city)}</h3>
       <div class="chips">${ids.map(id => `<button class="chip ${meId && rec(meId).stamps[id] ? "done" : ""}" data-focus="${id}">${ph(id)}${esc(SPOTS[id].short)}</button>`).join("")}</div></div>`; }).join("")}</div>
+  </section>` : ""}
+  <section class="wrap citymaps">
+    <div class="cm wide"><h2 class="h3">關西</h2>${regionMap()}</div>
+    ${city.map(([n, ids]) => `<div class="cm"><h2 class="h3">${n}</h2>${routeMap(ids, { numbered: false, line: false, W: 420, H: 320 })}
+      <p class="dim small">${ids.map(id => `<a href="#/stop/${stopNo(id)}">${esc(SPOTS[id].short)}</a>`).join("・")}</p></div>`).join("")}
+    <div class="cm"><h2 class="h3">大阪</h2><div class="panel"><p style="margin:0">目前只有 <a href="#/stop/29">新大阪站</a> 一個點。第 6 天（2/25）整天在大阪，還沒排行程。</p></div></div>
   </section>`;
 }
 let gmap = null;
@@ -309,7 +421,7 @@ async function initGoogle(el) {
 
 function members() {
   return crumbs([["首頁", "#/"], ["成員"]]) + `
-  <section class="wrap pagehead"><p class="eyebrow">Crew</p><h1 class="h1"><span class="cjk">六位成員</span></h1>
+  <section class="wrap pagehead"><h1 class="h1"><span class="cjk">六位成員</span></h1>
   <p class="lead">每個人用自己的手機選角色。打卡和筆記存在各自的手機裡，所以這頁的數字只算這台裝置上的紀錄。</p></section>
   <section class="wrap"><div class="cards6">${MEMBERS.map(m => `<a class="mcard" href="#/member/${m.id}">${m.id === meId ? `<span class="me">你</span>` : ""}
     ${ART.avatar(m, 96)}<div><b>${esc(m.name)}</b><span class="role" style="color:${m.color}">${esc(m.role)}</span><p>${esc(m.note)}</p>
@@ -354,14 +466,14 @@ function memberView(id, asMe = false) {
 
 function meView() {
   if (meId) return memberView(meId, true);
-  return crumbs([["首頁", "#/"], ["我的紀錄"]]) + `<section class="wrap pagehead"><p class="eyebrow">My record</p><h1 class="h1"><span class="cjk">先選你的角色</span></h1>
+  return crumbs([["首頁", "#/"], ["我的紀錄"]]) + `<section class="wrap pagehead"><h1 class="h1"><span class="cjk">先選你的角色</span></h1>
     <p class="lead">選好之後，打卡、筆記、遊戲分數都會記在這個角色底下。</p><p><button class="btn go" data-pick>選角色</button></p></section>`;
 }
 
 function gamesView() {
   const r = meId ? rec(meId) : { best: {} };
   return crumbs([["首頁", "#/"], ["小遊戲"]]) + `
-  <section class="wrap pagehead"><p class="eyebrow">Mini games</p><h1 class="h1"><span class="cjk">三個小遊戲</span></h1>
+  <section class="wrap pagehead"><h1 class="h1"><span class="cjk">三個小遊戲</span></h1>
   <p class="lead">分數記在你的角色底下。${meId ? "" : "先選角色，分數才會留下來。"}</p></section>
   <section class="wrap"><div class="gcards">${Object.entries(GAMES).map(([k, g]) => `<a class="gcard" href="#/game/${k}">${ART.games[k]}<div><b>${esc(g.name)}</b><p>${esc(g.desc)}</p><span class="hs">最高分 ${r.best[k] || 0}</span></div></a>`).join("")}</div></section>`;
 }
@@ -379,8 +491,8 @@ function gameView(k) {
 }
 
 /* ================= router ================= */
-const ROUTES = { "": home, trip, day, stop, map: mapView, members, member: a => memberView(a), me: meView, games: gamesView, game: gameView };
-const TITLES = { "": "", trip: "行程", day: "第 {a} 日", stop: "景點", map: "地圖", members: "成員", member: "成員", me: "我的紀錄", games: "小遊戲", game: "小遊戲" };
+const ROUTES = { "": home, prep, trip, day, stop, map: mapView, members, member: a => memberView(a), me: meView, games: gamesView, game: gameView };
+const TITLES = { "": "", prep: "出發準備", trip: "行程", day: "第 {a} 日", stop: "景點", map: "地圖", members: "成員", member: "成員", me: "我的紀錄", games: "小遊戲", game: "小遊戲" };
 let first = true;
 function render() {
   stopGame(); gmap = null; post = [];
@@ -406,7 +518,7 @@ let afterPick = null, lastFocus = null;
 function openPicker(cb) {
   afterPick = cb || null; lastFocus = document.activeElement;
   modal.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pkT"><button class="x" data-close aria-label="關閉">×</button>
-    <p class="eyebrow">Choose your vehicle</p><h2 class="h2" id="pkT"><span class="cjk">選擇你的角色</span></h2>
+    <h2 class="h2" id="pkT"><span class="cjk">選擇你的角色</span></h2>
     <p class="dim" style="margin:0">紀錄存在這支手機。換手機要重新選同一個角色，之前的紀錄不會跟過去。</p>
     <div class="pick">${MEMBERS.map(m => `<button data-become="${m.id}" aria-pressed="${m.id === meId}">${ART.avatar(m, 84)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></button>`).join("")}</div></div>`;
   modal.hidden = false;
@@ -435,6 +547,13 @@ $("#who").addEventListener("click", () => openPicker());
 $("#menuBtn").addEventListener("click", () => { const d = $("#drawer"); d.hidden = !d.hidden; $("#menuBtn").setAttribute("aria-expanded", String(!d.hidden)); });
 
 /* ================= page actions ================= */
+app.addEventListener("change", e => {
+  const c = e.target.closest("[data-prep]"); if (!c || !meId) return;
+  const r = rec(meId); r.prep = r.prep || {}; if (c.checked) r.prep[c.dataset.prep] = Date.now(); else delete r.prep[c.dataset.prep]; saveRec(meId, r);
+  const all = PREP.flatMap(g => g.items), n = all.filter(([k]) => r.prep[k]).length;
+  const m = $(".pagehead .meter i"); if (m) m.style.width = n / all.length * 100 + "%";
+  const l = $(".pagehead .lead"); if (l) l.textContent = `${member(meId).name} 準備好 ${n} / ${all.length} 項。勾選只存在這支手機。`;
+});
 app.addEventListener("click", e => {
   const need = e.target.closest("[data-needme]");
   if (need && !meId) { e.preventDefault(); return openPicker(() => { location.hash = need.dataset.needme; render(); }); }
